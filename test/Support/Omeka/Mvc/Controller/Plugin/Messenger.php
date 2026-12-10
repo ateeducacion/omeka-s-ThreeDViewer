@@ -8,6 +8,9 @@ class Messenger
     /** @var array<int,mixed> Warnings added, for assertions; ModuleTest::setUp() empties it */
     public static $warnings = [];
 
+    /** @var array<int,mixed> Forms whose errors were added, for assertions */
+    public static $formErrors = [];
+
     public function addSuccess($message): void
     {
     }
@@ -19,5 +22,10 @@ class Messenger
 
     public function addError($message): void
     {
+    }
+
+    public function addFormErrors($form): void
+    {
+        self::$formErrors[] = $form;
     }
 }

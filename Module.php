@@ -20,6 +20,15 @@ use ThreeDViewer\Settings\Lighting;
  */
 class Module extends AbstractModule
 {
+    /** The settings stored as they are posted, so checked against the configuration form first */
+    private const VALIDATED_SETTINGS = [
+        'threedviewer_default_library',
+        'threedviewer_viewer_height',
+        'threedviewer_foreground_color',
+        'threedviewer_background_color',
+        'threedviewer_babylon_camera',
+    ];
+
     private const ENVIRONMENT_URL_ERROR =
         'The custom environment image URL must start with http://, https:// or /.'; // @translate
 
@@ -257,8 +266,25 @@ class Module extends AbstractModule
         $settings = $services->get('Omeka\Settings');
         
         $config = $controller->params()->fromPost();
-        
-        $settings->set('threedviewer_default_library', $config['threedviewer_default_library'] ?? 'model-viewer');
+
+        // The settings stored as posted follow the form's own rules: a blank or missing one takes
+        // its default, and a request the form would refuse stores nothing
+        $defaults = Lighting::defaults();
+        foreach (self::VALIDATED_SETTINGS as $key) {
+            if (!isset($config[$key]) || $config[$key] === '') {
+                $config[$key] = $defaults[$key];
+            }
+        }
+        $form = new ConfigForm;
+        $form->init();
+        $form->setValidationGroup(self::VALIDATED_SETTINGS);
+        $form->setData($config);
+        if (!$form->isValid()) {
+            (new Messenger())->addFormErrors($form);
+            return false;
+        }
+
+        $settings->set('threedviewer_default_library', $config['threedviewer_default_library']);
         $settings->set('threedviewer_viewer_height', $config['threedviewer_viewer_height']);
         $settings->set(
             'threedviewer_auto_rotate',
@@ -286,7 +312,7 @@ class Module extends AbstractModule
         }
         $stlUpAxis = $config['threedviewer_stl_up_axis'] ?? '';
         $settings->set('threedviewer_stl_up_axis', in_array($stlUpAxis, ['y', 'z'], true) ? $stlUpAxis : 'current');
-        $settings->set('threedviewer_babylon_camera', $config['threedviewer_babylon_camera'] ?? 'arcRotate');
+        $settings->set('threedviewer_babylon_camera', $config['threedviewer_babylon_camera']);
         $settings->set(
             'threedviewer_babylon_enable_xr',
             isset($config['threedviewer_babylon_enable_xr']) && $config['threedviewer_babylon_enable_xr'] === '1'
