@@ -4,11 +4,11 @@ license: MIT (complete terms in LICENSE.txt)
 metadata:
     author: omeka-s-contrib
     github-path: skills/omeka-s-router
-    github-ref: refs/tags/v0.2.0
+    github-ref: refs/tags/v0.2.1
     github-repo: https://github.com/omeka-s-contrib/omeka-s-skills
     github-repo-id: "1491147774"
-    github-tree-sha: 176ecf4e4fe75e262ab2ca6ff13673287f9df5e7
-    version: 0.2.0
+    github-tree-sha: fdcb101c3318c834a36e57a7ab0dad0a6698f2b2
+    version: 0.2.1
 name: omeka-s-router
 ---
 # Omeka S router

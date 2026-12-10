@@ -5,11 +5,11 @@ license: MIT (complete terms in LICENSE.txt)
 metadata:
     author: omeka-s-contrib
     github-path: skills/omeka-s-playground
-    github-ref: refs/tags/v0.2.0
+    github-ref: refs/tags/v0.2.1
     github-repo: https://github.com/omeka-s-contrib/omeka-s-skills
     github-repo-id: "1491147774"
-    github-tree-sha: 82d361fcc1237a045a047291b705e65cad60a99d
-    version: 0.2.0
+    github-tree-sha: c2c3029393f7c2519c90cf3a1f5f9e084103dc16
+    version: 0.2.1
 name: omeka-s-playground
 ---
 # Omeka S Playground

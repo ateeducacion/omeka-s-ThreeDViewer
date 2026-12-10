@@ -5,11 +5,11 @@ license: MIT (complete terms in LICENSE.txt)
 metadata:
     author: omeka-s-contrib
     github-path: skills/omeka-s-blueprints
-    github-ref: refs/tags/v0.2.0
+    github-ref: refs/tags/v0.2.1
     github-repo: https://github.com/omeka-s-contrib/omeka-s-skills
     github-repo-id: "1491147774"
-    github-tree-sha: b20b364b9cdc3b02f9b7b5d3e68adda7b57bbd1f
-    version: 0.2.0
+    github-tree-sha: fc11ee67c68e488d085a597d14d1ad3c10ebce8d
+    version: 0.2.1
 name: omeka-s-blueprints
 ---
 # Omeka S Blueprints
