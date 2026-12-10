@@ -4,11 +4,11 @@ license: MIT (complete terms in LICENSE.txt)
 metadata:
     author: omeka-s-contrib
     github-path: skills/omeka-s-security
-    github-ref: refs/tags/v0.2.0
+    github-ref: refs/tags/v0.2.1
     github-repo: https://github.com/omeka-s-contrib/omeka-s-skills
     github-repo-id: "1491147774"
-    github-tree-sha: c729e82604dceae9f12b993a896c578a4c49e36c
-    version: 0.2.0
+    github-tree-sha: 5018ecc0995e054daa8c0ab5e4f53dc2b6131620
+    version: 0.2.1
 name: omeka-s-security
 ---
 # Omeka S security

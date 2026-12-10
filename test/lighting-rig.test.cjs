@@ -1277,3 +1277,744 @@ test('model-viewer: its own environment moved below -74 degrees by the controls 
     environment(10);
     assert.equal(scene.shadow.intensity, 0.3);
 });
+
+/* model-viewer-lighting.js: the switches it gives model-viewer's scene, its environments and the page */
+
+const modelViewerSource = readFileSync(join(__dirname, '../asset/js/model-viewer-lighting.js'), 'utf8');
+// Run every microtask and timer callback already queued, as the browser would before the next task
+const settle = () => new Promise(setImmediate);
+
+test('model-viewer: without a scene to reach, a rig is still painted and nothing breaks', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const warn = t.mock.method(console, 'warn', () => {});
+    const { scene, viewer, drag, show, created } = modelViewerHarness({ theta: 0, phi: 75 }, false, {
+        dataset: { lights: rigData([30, -30]) },
+        setUp: (scene, viewer) => { delete viewer.registerEffectComposer; }
+    });
+    assert.equal(viewer.environmentImage, 'blob:rig1#.hdr');
+    assert.equal(scene.shadow.intensity, 0.3, 'the shadow left as model-viewer has it');
+    assert.equal(warn.mock.callCount(), 0, 'fixed to the model, nothing is missing');
+    show();
+    drag(40);
+    t.mock.timers.tick(250);
+    assert.equal(created(), 2, 'repainted');
+});
+
+test('model-viewer: fixed to the viewer, a scene that cannot turn its environment is warned about', (t) => {
+    const missing = [
+        ['no scene', (scene, viewer) => { delete viewer.registerEffectComposer; }],
+        ['no environmentRotation', (scene) => { delete scene.environmentRotation; }],
+        ['no quaternion', (scene) => { delete scene.quaternion; }],
+        ['no position', (scene) => { delete scene.position; }]
+    ];
+    for (const [name, setUp] of missing) {
+        for (const lightingMode of ['viewer', 'model']) {
+            const warn = t.mock.method(console, 'warn', () => {});
+            const { listeners } = modelViewerHarness({ theta: 0, phi: 75 }, true,
+                { dataset: { lightingMode }, setUp });
+            assert.equal(warn.mock.callCount(), lightingMode === 'viewer' ? 1 : 0, `${name}, ${lightingMode}`);
+            if (lightingMode === 'viewer') {
+                assert.match(warn.mock.calls[0].arguments[0], /viewer-fixed lighting is not supported/);
+            }
+            assert.doesNotThrow(() => listeners['threedviewer:lighting']({ detail: { mode: 'viewer', lights: [
+                { id: 'environment', strength: 0.5 }
+            ] } }), `${name}: still changed by the controls`);
+            warn.mock.restore();
+        }
+    }
+    const warn = t.mock.method(console, 'warn', () => {});
+    modelViewerHarness({ theta: 0, phi: 75 }, true, { dataset: { lightingMode: 'viewer' } });
+    assert.equal(warn.mock.callCount(), 0, 'a scene that can turn it');
+});
+
+test('model-viewer: without turning, its own environment is shown with its strength only', () => {
+    const { viewer, listeners } = modelViewerHarness({ theta: 0, phi: 75 }, false,
+        { exposure: 0.8, setUp: (scene) => { delete scene.environmentRotation; } });
+    assert.deepEqual(JSON.parse(JSON.stringify(viewer.threedviewerLighting.lights)), [
+        { id: 'environment', kind: 'environment', strength: 0.8 }
+    ]);
+    listeners['threedviewer:lighting']({ detail: { mode: 'model', lights: [{ id: 'environment', strength: 1.5 }] } });
+    assert.equal(viewer.exposure, 1.5, 'its strength is the exposure');
+});
+
+test('model-viewer: its own environment is shown overhead, and its strength set as the exposure', () => {
+    const { viewer, listeners } = modelViewerHarness({ theta: 0, phi: 75 }, false, { exposure: 0.8 });
+    const [environment] = viewer.threedviewerLighting.lights;
+    assert.equal(environment.id, 'environment');
+    assert.equal(environment.kind, 'environment');
+    assert.equal(environment.strength, 0.8);
+    assert.equal(environment.elevation, 90, 'its overhead light, untouched');
+    listeners['threedviewer:lighting']({ detail: { mode: 'model', lights: [{ id: 'environment', strength: 0.4 }] } });
+    assert.equal(viewer.exposure, 0.4);
+});
+
+test('model-viewer: a rig\'s lights are shown as data-lights gives them, round from the default view', () => {
+    const data = JSON.stringify({
+        ambient: { color: '#ff0000', strength: 0.3 },
+        lights: [{ color: '#00ff00', strength: 1, azimuth: 30, elevation: -30 },
+            { color: '#0000ff', strength: 2, azimuth: -120, elevation: 60 }]
+    });
+    for (const theta of [0, 50, -120]) {
+        const { viewer } = modelViewerHarness({ theta, phi: 75 }, false, { dataset: { lights: data } });
+        assert.deepEqual(JSON.parse(JSON.stringify(viewer.threedviewerLighting.lights)), [
+            { id: 'ambient', kind: 'ambient', color: '#ff0000', strength: 0.3 },
+            { id: 'light1', kind: 'light', color: '#00ff00', strength: 1, azimuth: 30, elevation: -30 },
+            { id: 'light2', kind: 'light', color: '#0000ff', strength: 2, azimuth: -120, elevation: 60 }
+        ], `camera at theta ${theta}`);
+    }
+});
+
+test('model-viewer: with the controls, the brightness is folded into the strengths shown', () => {
+    const data = JSON.stringify({ ambient: { color: '#ffffff', strength: 0.3 },
+        lights: [{ color: '#ffffff', strength: 1.2, azimuth: 30, elevation: 40 }] });
+    const { viewer } = modelViewerHarness({ theta: 0, phi: 75 }, false, { exposure: 2, dataset: { lights: data } });
+    assert.equal(viewer.exposure, 1, 'the brightness is in the lights now');
+    const [ambient, light] = viewer.threedviewerLighting.lights;
+    assert.equal(ambient.strength, 0.6);
+    assert.equal(light.strength, 2.4);
+
+    const without = modelViewerHarness({ theta: 0, phi: 75 }, false,
+        { exposure: 2, dataset: { lights: data, lightingControls: 'false' } }).viewer;
+    assert.equal(without.exposure, 2, 'without the controls, the brightness stays the exposure');
+});
+
+test('model-viewer: a scene without the shadow switches it needs is left alone', () => {
+    let original;
+    const { scene } = modelViewerHarness({ theta: 0, phi: 75 }, false, {
+        dataset: { lights: rigData([30, -30]) },
+        setUp: (scene) => { delete scene.setShadowIntensity; }
+    });
+    assert.equal(scene.setShadowIntensity, undefined, 'not given one');
+    assert.equal(scene.shadow.intensity, 0.3, 'no setShadowIntensity(): the shadow could never be shown again');
+
+    const shadowless = modelViewerHarness({ theta: 0, phi: 75 }, false, {
+        dataset: { lights: rigData([30, -30]) },
+        setUp: (scene) => {
+            scene.shadow = { intensity: 0.3 };
+            original = scene.setShadowIntensity;
+        }
+    }).scene;
+    assert.equal(shadowless.setShadowIntensity, original, 'a shadow without setIntensity(): not wrapped');
+    assert.equal(shadowless.shadow.intensity, 0.3);
+});
+
+test('model-viewer: without setBakedShadowVisibility(), the baked shadows are left as model-viewer has them', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const { scene, drag, show } = modelViewerHarness({ theta: 0, phi: 75 }, false, {
+        dataset: { lights: rigData([30, -30]) },
+        setUp: (scene) => {
+            delete scene.setBakedShadowVisibility;
+            // As a model-viewer with no baked shadows to switch
+            const setShadowIntensity = scene.setShadowIntensity;
+            scene.setShadowIntensity = function (t) {
+                this.setBakedShadowVisibility = () => {};
+                setShadowIntensity.call(this, t);
+                delete this.setBakedShadowVisibility;
+            };
+        }
+    });
+    assert.equal(scene.setBakedShadowVisibility, undefined, 'not given one');
+    assert.equal(scene.shadow.intensity, 0, 'the shadow is still hidden');
+    show();
+    drag(40);
+    t.mock.timers.tick(250);
+    assert.doesNotThrow(show);
+    assert.equal(scene.shadow.intensity, 0.3, 'and shown again');
+});
+
+test('model-viewer: the shadow is switched only when it changes, by its own setIntensity() when hidden', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let calls = 0;
+    const { scene, listeners, move, show, drag } = modelViewerHarness({ theta: 0, phi: 75 }, false, {
+        dataset: { lights: rigData([180, 20]), lightingMode: 'viewer' },
+        setUp: (scene) => {
+            const setShadowIntensity = scene.setShadowIntensity;
+            scene.setShadowIntensity = function (t) {
+                calls++;
+                setShadowIntensity.call(this, t);
+            };
+        }
+    });
+    assert.equal(calls, 0, 'shown as configured: nothing to do');
+    move({ theta: 0, phi: 70 });
+    listeners['camera-change']();
+    assert.equal(calls, 0, 'still shown');
+    move({ theta: 0, phi: 30 });
+    listeners['camera-change']();
+    assert.equal(scene.shadow.intensity, 0, 'hidden');
+    assert.equal(calls, 0, 'by the shadow itself, not by setting its strength');
+    move({ theta: 0, phi: 25 });
+    listeners['camera-change']();
+    assert.equal(calls, 0, 'still hidden');
+    move({ theta: 0, phi: 90 });
+    listeners['camera-change']();
+    assert.equal(scene.shadow.intensity, 0.3);
+    assert.equal(calls, 1, 'shown again with its strength as configured');
+    show();
+    drag(25, 'viewer');
+    t.mock.timers.tick(250);
+    show();
+    assert.equal(calls, 1, 'a repaint that leaves it shown');
+});
+
+test('model-viewer: a shadow made later without setIntensity() does not break model-viewer', () => {
+    const { scene, listeners } = modelViewerHarness({ theta: 0, phi: 75 }, false, {
+        unloaded: true, dataset: { lights: rigData([30, -30]) },
+        setUp: (scene) => {
+            scene.setShadowIntensity = function (t) {
+                this.shadowIntensity = t;
+                if (this._currentGLTF && t > 0 && !this.shadow) {
+                    this.shadow = { intensity: t };
+                }
+            };
+        }
+    });
+    scene._currentGLTF = {};
+    assert.doesNotThrow(() => scene.setShadowIntensity(0.3));
+    assert.doesNotThrow(() => listeners.load());
+});
+
+test('model-viewer: each change of the lighting on screen asks model-viewer to render it', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let renders = 0;
+    const counting = (scene) => { scene.queueRender = () => { renders++; }; };
+    const unloaded = modelViewerHarness({ theta: 0, phi: 75 }, false,
+        { unloaded: true, dataset: { lights: rigData([30, -30]) }, setUp: counting });
+    assert.equal(unloaded.scene.shadow, null);
+    assert.equal(renders, 1, 'the shadow hidden before the model loads');
+
+    renders = 0;
+    const { listeners, frame } = modelViewerHarness({ theta: 0, phi: 75 }, true, { setUp: counting });
+    const before = renders;
+    listeners['threedviewer:lighting']({ detail: { mode: 'model', lights: [
+        { id: 'environment', azimuth: 0, elevation: 30 }
+    ] } });
+    assert.equal(renders, before + 1, 'the environment turned');
+    frame();
+    frame();
+    assert.equal(renders, before + 1, 'nothing more while the turntable stays put');
+
+    for (const setUp of [(scene) => { delete scene.queueRender; }]) {
+        const { listeners, move } = modelViewerHarness({ theta: 0, phi: 75 }, false,
+            { dataset: { lights: rigData([180, 20]), lightingMode: 'viewer' }, setUp });
+        move({ theta: 0, phi: 30 });
+        assert.doesNotThrow(() => listeners['camera-change'](), 'without queueRender()');
+    }
+});
+
+test('model-viewer: the scene is reached by registering an effect composer, unregistered at once', () => {
+    let unregistered = 0;
+    let registered = 0;
+    const { scene } = modelViewerHarness({ theta: 0, phi: 75 }, false, {
+        dataset: { lights: rigData([30, -30]) },
+        setUp: (scene, viewer) => {
+            const register = viewer.registerEffectComposer;
+            viewer.registerEffectComposer = (composer) => {
+                assert.equal(unregistered, registered, 'one at a time');
+                registered++;
+                register(composer);
+            };
+            viewer.unregisterEffectComposer = () => { unregistered++; };
+        }
+    });
+    assert.equal(unregistered, 1);
+    assert.equal(scene.shadow.intensity, 0, 'and switched');
+});
+
+test('model-viewer: auto-rotate counts from the turn the model has when the lighting is set up', () => {
+    const yaw = (THREE, degrees) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), degrees * Math.PI / 180);
+    const { THREE, turn, spin } = modelViewerHarness({ theta: 0, phi: 75 }, true,
+        { setUp: (scene, viewer) => { viewer.turntableRotation = 20 * Math.PI / 180; } });
+    close(Math.abs(turn().dot(yaw(THREE, 0))), 1, 'unturned to start with');
+    spin(50);
+    close(Math.abs(turn().dot(yaw(THREE, 30))), 1, 'turned by 30 degrees since then');
+    for (const start of [Infinity, NaN, '0.5', null]) {
+        const { THREE, turn, spin } = modelViewerHarness({ theta: 0, phi: 75 }, true,
+            { setUp: (scene, viewer) => { viewer.turntableRotation = start; } });
+        spin(30);
+        close(Math.abs(turn().dot(yaw(THREE, 30))), 1, `a turntable at ${start} counts as unturned`);
+    }
+    const { THREE: three, turn: turned, spin: spun, viewer } = modelViewerHarness({ theta: 0, phi: 75 }, true);
+    spun(30);
+    viewer.turntableRotation = Infinity;
+    turned();
+    spun(NaN);
+    close(Math.abs(turned().dot(yaw(three, 0))), 1, 'an unreadable turn counts as none');
+});
+
+test('model-viewer: a rig is turned with the model only, its lights painted where they are', () => {
+    const { THREE, turn, spin, scene } = modelViewerHarness({ theta: 40, phi: 75 }, true,
+        { dataset: { lights: rigData([30, 40], [-100, -20]) } });
+    for (const v of [scene.environmentRotation.x, scene.environmentRotation.y, scene.environmentRotation.z]) {
+        close(v, 0, 'not turned in the default view');
+    }
+    spin(30);
+    close(Math.abs(turn().dot(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 6))), 1,
+        'turned as the model');
+});
+
+test('model-viewer: its own environment\'s light comes from any direction set round the view', () => {
+    for (const [theta, azimuth, elevation] of [[50, 90, 30], [0, -135, 10], [-120, 45, 60], [20, 170, -40]]) {
+        const { THREE, listeners, turn } = modelViewerHarness({ theta, phi: 75 });
+        listeners['threedviewer:lighting']({ detail: { mode: 'model', lights: [
+            { id: 'environment', kind: 'environment', strength: 1, azimuth, elevation }
+        ] } });
+        const overhead = new THREE.Vector3(0, 1, 0).applyQuaternion(turn());
+        const t = theta * Math.PI / 180;
+        const d = lighting.direction(azimuth, elevation, { x: Math.sin(t), z: Math.cos(t) }, false);
+        close(overhead.distanceTo(new THREE.Vector3(d.x, d.y, d.z)), 0,
+            `camera at theta ${theta}, light at ${azimuth}, ${elevation}`);
+    }
+});
+
+test('model-viewer: a rig hides the loading bar, which would flash at each repaint', () => {
+    for (const [lights, expected] of [[rigData([30, 40]), { '--progress-bar-height': '0px' }], [undefined, {}]]) {
+        const properties = {};
+        modelViewerHarness({ theta: 0, phi: 75 }, false, {
+            dataset: lights ? { lights } : {},
+            setUp: (scene, viewer) => {
+                viewer.style = { setProperty: (name, value) => { properties[name] = value; } };
+            }
+        });
+        assert.deepEqual(properties, expected);
+    }
+});
+
+test('model-viewer: the camera is followed only while the controller wants it, by one listener', () => {
+    const following = new Set();
+    const { listeners, move } = modelViewerHarness({ theta: 0, phi: 75 }, false, {
+        setUp: (scene, viewer) => {
+            const add = viewer.addEventListener;
+            viewer.addEventListener = (type, listener, options) => {
+                if (type === 'camera-change') {
+                    following.add(listener);
+                }
+                add(type, listener, options);
+            };
+            viewer.removeEventListener = (type, listener) => {
+                if (type === 'camera-change') {
+                    following.delete(listener);
+                }
+            };
+        }
+    });
+    assert.equal(following.size, 0, 'fixed to the model with the panel closed');
+    listeners['threedviewer:lighting-panel']({ detail: { open: true } });
+    assert.equal(following.size, 1, 'open: to report the directions');
+    listeners['threedviewer:lighting-panel']({ detail: { open: false } });
+    assert.equal(following.size, 0, 'closed again');
+    listeners['threedviewer:lighting']({ detail: { mode: 'viewer', lights: [] } });
+    assert.equal(following.size, 1, 'fixed to the viewer');
+    assert.ok(![...following].includes(null));
+    listeners['threedviewer:lighting-panel']({ detail: { open: true } });
+    listeners['threedviewer:lighting']({ detail: { mode: 'model', lights: [] } });
+    assert.equal(following.size, 1, 'one at a time');
+    move({ theta: 30, phi: 75 });
+    listeners['camera-change']();
+    listeners['threedviewer:lighting-panel']({ detail: { open: false } });
+    assert.equal(following.size, 0);
+});
+
+test('model-viewer: without its cache, a repaint waits for the controls to pause, then paints once', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const { drag, show, created } = modelViewerHarness({ theta: 0, phi: 75 }, false,
+        { dataset: { lights: rigData([30, -5]) } });
+    show();
+    drag(5);
+    t.mock.timers.tick(100);
+    drag(6);
+    t.mock.timers.tick(200);
+    assert.equal(created(), 1, 'still moving 200 ms ago');
+    t.mock.timers.tick(50);
+    assert.equal(created(), 2, 'painted once paused');
+    show();
+    t.mock.timers.tick(1000);
+    assert.equal(created(), 2, 'once only');
+});
+
+test('model-viewer: the ambient light is repainted as ambient, never as a light', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const { scene, listeners, show } = modelViewerHarness({ theta: 0, phi: 75 }, false,
+        { dataset: { lights: rigData([30, -40, 0]) } });
+    assert.equal(scene.shadow.intensity, 0.3, 'no light shines');
+    show();
+    listeners['threedviewer:lighting']({ detail: { mode: 'model', lights: [{ id: 'ambient', strength: 0.8 }] } });
+    t.mock.timers.tick(250);
+    show();
+    assert.equal(scene.shadow.intensity, 0.3, 'still none: the ambient light counts neither way');
+});
+
+/** model-viewer's cache, as the harness gives the viewer it, and a texture that records its release */
+function cacheOf(viewer) {
+    return viewer[Object.getOwnPropertySymbols(viewer)[0]].textureUtils.skyboxCache;
+}
+
+test('model-viewer: an environment replaced is freed from its cache, its texture disposed, then its URL revoked', async (t) => {
+    for (const [name, image, disposed] of [
+        ['a texture', (log) => Promise.resolve({ dispose: () => log.push('dispose') }), true],
+        ['none', () => Promise.resolve(null), false],
+        ['a failed load', () => Promise.reject(new Error('Failed')), false]
+    ]) {
+        t.mock.timers.enable({ apis: ['setTimeout'] });
+        const { viewer, load, show, drag, frame, revoked } = modelViewerHarness({ theta: 0, phi: 75 }, false,
+            { cache: true, dataset: { lights: rigData([30, -5]) } });
+        const log = [];
+        const cache = cacheOf(viewer);
+        load();
+        t.mock.timers.tick(250);
+        show();
+        const first = viewer.environmentImage;
+        const loading = image(log);
+        loading.catch(() => {});
+        cache.set(first, loading);
+        drag(5);
+        frame();
+        load();
+        t.mock.timers.tick(250);
+        revoked.push = function (url) {
+            log.push('revoke ' + url);
+            return Array.prototype.push.call(this, url);
+        };
+        show();
+        assert.equal(cache.has(first), false, `${name}: no longer in the cache`);
+        assert.equal(cache.has(viewer.environmentImage), true, `${name}: the one shown is kept`);
+        await settle();
+        assert.deepEqual(log, (disposed ? ['dispose'] : []).concat(['revoke blob:rig1']), name);
+        t.mock.timers.reset();
+    }
+});
+
+test('model-viewer: shown again, or another image shown, an environment painted is kept', () => {
+    const { viewer, listeners, show, revoked, scene } = modelViewerHarness({ theta: 0, phi: 75 }, false,
+        { dataset: { lights: rigData([30, -5]) } });
+    show();
+    show();
+    assert.deepEqual(revoked, [], 'model-viewer telling again of the environment shown');
+    const painted = viewer.environmentImage;
+    viewer.environmentImage = 'https://example.org/studio.hdr';
+    assert.doesNotThrow(() => listeners['environment-change']());
+    viewer.environmentImage = painted;
+    assert.deepEqual(revoked, [], 'not one this painted');
+    assert.equal(scene.shadow.intensity, 0);
+});
+
+test('model-viewer: an environment shown before the model loads is taken as shown', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const { scene, listeners, show, drag, revoked } = modelViewerHarness({ theta: 0, phi: 75 }, false,
+        { unloaded: true, dataset: { lights: rigData([30, -30]) } });
+    assert.doesNotThrow(show);
+    scene._currentGLTF = {};
+    scene.setShadowIntensity(0.3);
+    listeners.load();
+    assert.equal(scene.shadow.intensity, 0);
+    drag(40);
+    t.mock.timers.tick(250);
+    show();
+    assert.equal(scene.shadow.intensity, 0.3);
+    assert.deepEqual(revoked, ['blob:rig1']);
+});
+
+test('model-viewer: fixed to the viewer, the shadow follows each light\'s height as the camera turns it', () => {
+    const { THREE } = modelViewerHarness({ theta: 0, phi: 75 }, false);
+    const q = (o) => new THREE.Quaternion().setFromEuler(new THREE.Euler(o.phi * Math.PI / 180,
+        o.theta * Math.PI / 180, 0, 'YXZ'));
+    let checked = 0;
+    let seed = 7;
+    const random = (min, max) => {
+        seed = (seed * 16807) % 2147483647;
+        return Math.round(min + (max - min) * (seed / 2147483647));
+    };
+    // A few viewers, each with one light and its camera moved round several times
+    for (let viewers = 0; viewers < 6; viewers++) {
+        const start = { theta: random(-180, 180), phi: random(20, 120) };
+        const [azimuth, elevation] = [random(-180, 180), random(-80, 80)];
+        const t = start.theta * Math.PI / 180;
+        const d = lighting.direction(azimuth, elevation, { x: Math.sin(t), z: Math.cos(t) }, false);
+        const { scene, listeners, move } = modelViewerHarness(start, false,
+            { dataset: { lights: rigData([azimuth, elevation]), lightingMode: 'viewer' } });
+        assert.equal(scene.shadow.intensity, d.y > 1e-6 ? 0.3 : 0, 'in the default view');
+        for (let moves = 0; moves < 5; moves++) {
+            const end = { theta: random(-180, 180), phi: random(20, 120) };
+            const turned = new THREE.Vector3(d.x, d.y, d.z).applyQuaternion(q(end).multiply(q(start).inverse()));
+            if (Math.abs(turned.y) < 0.05) {
+                continue;
+            }
+            move(end);
+            listeners['camera-change']();
+            assert.equal(scene.shadow.intensity, turned.y > 0 ? 0.3 : 0,
+                `light at ${azimuth}, ${elevation}, camera from ${JSON.stringify(start)} to ${JSON.stringify(end)}`);
+            checked++;
+        }
+    }
+    assert.ok(checked >= 20, `${checked} checked`);
+});
+
+/**
+ * A page with model-viewer elements, model-viewer-lighting.js and, unless told not to,
+ * lighting-rig.js loaded into it. Its document answers querySelectorAll() as a browser does for a
+ * list of `model-viewer[data-…]` and `model-viewer[data-…="…"]`. The viewers have no scene to reach.
+ */
+function modelViewerPage(viewers, options = {}) {
+    const page = { whenDefined: [], documentListeners: {}, blobs: [] };
+    const attribute = (name) => name.replace(/-([a-z])/g, (m, c) => c.toUpperCase());
+    const matches = (selector, viewer) => selector.split(', ').some((part) => {
+        const match = /^model-viewer\[data-([a-z-]+)(?:="([^"]*)")?\]$/.exec(part);
+        assert.ok(match, `a valid selector: ${part}`);
+        const value = viewer.dataset[attribute(match[1])];
+        return match[2] === undefined ? value !== undefined : value === match[2];
+    });
+    const context = {
+        console, setTimeout, clearTimeout, requestAnimationFrame: () => 0,
+        CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init.detail; } },
+        Blob: class { constructor(parts, init) { page.blobs.push({ parts, type: init && init.type }); } },
+        URL: { createObjectURL: () => 'blob:page' + page.blobs.length, revokeObjectURL() {} },
+        document: {
+            readyState: options.readyState || 'complete',
+            addEventListener: (type, listener) => { page.documentListeners[type] = listener; },
+            querySelectorAll: (selector) => viewers.filter((viewer) => matches(selector, viewer))
+        }
+    };
+    context.window = context;
+    if (options.customElements !== false) {
+        context.customElements = { whenDefined: (name) => {
+            page.whenDefined.push(name);
+            return { then: (go) => go() };
+        } };
+    }
+    if (options.lighting !== false) {
+        runInNewContext(source, context);
+    }
+    page.run = () => runInNewContext(modelViewerSource, context);
+    page.run();
+    return page;
+}
+
+/** A model-viewer element for modelViewerPage(), counting its attempts to reach its scene */
+function pageViewer(dataset, properties = {}) {
+    return Object.assign({
+        dataset: Object.assign({ lightingMode: 'model' }, dataset),
+        exposure: 1,
+        loaded: true,
+        registered: 0,
+        loadOptions: null,
+        style: { setProperty() {} },
+        getCameraOrbit: () => ({ theta: 0, phi: 75 * Math.PI / 180 }),
+        registerEffectComposer() { this.registered++; },
+        unregisterEffectComposer() {},
+        addEventListener(type, listener, options) {
+            if (type === 'load') {
+                this.loadOptions = options;
+            }
+        },
+        dispatchEvent() {}
+    }, properties);
+}
+
+test('model-viewer page: viewers with lighting to set up are attached once model-viewer is defined', () => {
+    const fixed = pageViewer({ lightingMode: 'viewer' });
+    const rig = pageViewer({ lights: rigData([30, 40]) });
+    const controls = pageViewer({ lightingControls: 'true' });
+    const plain = pageViewer({});
+    const page = modelViewerPage([fixed, rig, controls, plain]);
+    assert.deepEqual(page.whenDefined, ['model-viewer']);
+    assert.deepEqual([fixed, rig, controls, plain].map((v) => v.dataset.lightingAttached),
+        ['true', 'true', 'true', undefined]);
+    assert.deepEqual([fixed, rig, controls, plain].map((v) => v.registered), [1, 1, 1, 0]);
+
+    // The script loaded again, or run again for viewers added since
+    page.run();
+    assert.deepEqual([fixed, rig, controls].map((v) => v.registered), [1, 1, 1], 'each set up once');
+});
+
+test('model-viewer page: a viewer without controls, a rig or fixed lighting is left to model-viewer', () => {
+    const viewer = pageViewer({ lightingControls: 'false', lightingMode: 'model', lights: '' });
+    // Listed for its empty data-lights, which is no rig
+    const page = modelViewerPage([viewer]);
+    assert.equal(viewer.dataset.lightingAttached, 'true');
+    assert.equal(page.blobs.length, 0);
+    assert.equal(viewer.registered, 0, 'model-viewer keeps its own lighting');
+});
+
+test('model-viewer page: while the page is loading, the viewers are attached once its content is', () => {
+    const viewer = pageViewer({ lightingMode: 'viewer' });
+    const page = modelViewerPage([viewer], { readyState: 'loading' });
+    assert.equal(viewer.registered, 0, 'not yet');
+    assert.deepEqual(Object.keys(page.documentListeners), ['DOMContentLoaded']);
+    page.documentListeners.DOMContentLoaded();
+    assert.equal(viewer.registered, 1);
+
+    const ready = modelViewerPage([pageViewer({ lightingMode: 'viewer' })], { readyState: 'interactive' });
+    assert.deepEqual(Object.keys(ready.documentListeners), []);
+});
+
+test('model-viewer page: without custom elements, or without lighting-rig.js, nothing is set up', () => {
+    const viewer = pageViewer({ lightingMode: 'viewer', lights: rigData([30, 40]), lightingControls: 'true' });
+    assert.doesNotThrow(() => modelViewerPage([viewer], { customElements: false }));
+    assert.equal(viewer.dataset.lightingAttached, undefined);
+
+    let page;
+    assert.doesNotThrow(() => { page = modelViewerPage([viewer], { lighting: false }); });
+    assert.equal(viewer.registered, 0, 'no lighting to set up');
+    assert.equal(page.blobs.length, 0);
+});
+
+test('model-viewer page: a rig is painted into a Radiance image, with the brightness only where the controls show it', () => {
+    const data = JSON.stringify({ ambient: { color: '#ffffff', strength: 0.3 },
+        lights: [{ color: '#ff8800', strength: 1.2, azimuth: 30, elevation: 40 }] });
+    const painted = (rig) => Buffer.from(lighting.rgbe(lighting.environment(rig, { x: 0, z: 1 })));
+    for (const lightingControls of ['true', 'false']) {
+        const viewer = pageViewer({ lights: data, lightingControls }, { exposure: 2 });
+        const page = modelViewerPage([viewer]);
+        assert.equal(page.blobs.length, 1, `controls ${lightingControls}`);
+        assert.equal(page.blobs[0].type, 'image/vnd.radiance');
+        assert.equal(page.blobs[0].parts.length, 1);
+        const rig = lighting.parse({ dataset: { lights: data } });
+        if (lightingControls === 'true') {
+            rig.ambient.strength *= 2;
+            rig.lights[0].strength *= 2;
+        }
+        assert.ok(Buffer.from(page.blobs[0].parts[0]).equals(painted(rig)), `controls ${lightingControls}: as painted`);
+        assert.equal(viewer.exposure, lightingControls === 'true' ? 1 : 2);
+        assert.equal(viewer.environmentImage, 'blob:page1#.hdr');
+    }
+});
+
+test('model-viewer page: before the model loads, the lighting is set up once, on its load', () => {
+    const viewer = pageViewer({ lightingMode: 'viewer' }, { loaded: false });
+    modelViewerPage([viewer]);
+    assert.deepEqual(JSON.parse(JSON.stringify(viewer.loadOptions)), { once: true });
+});
+
+/* lighting-rig.js: values left blank or of the wrong type, and the controller's merging of changes */
+
+test('parse and brightness: a blank value is missing, not 0', () => {
+    for (const blank of ['', '   ', '\t']) {
+        assert.equal(lighting.brightness(element({ lightBrightness: blank })), 1, `brightness ${JSON.stringify(blank)}`);
+        const rig = lighting.parse(element({ lights: JSON.stringify({
+            ambient: { color: '#ffffff', strength: blank },
+            lights: [{ color: '#ffffff', strength: blank, azimuth: blank, elevation: blank }]
+        }) }));
+        assert.equal(rig.lights[0].elevation, 45, `elevation ${JSON.stringify(blank)}: the default`);
+        assert.equal(rig.lights[0].azimuth, 0);
+        assert.equal(rig.lights[0].strength, 0);
+    }
+    // Numbers given as strings, as the controls and data attributes give them, still count
+    assert.equal(lighting.brightness(element({ lightBrightness: ' 2 ' })), 2);
+    assert.equal(lighting.parse(element({ lights: JSON.stringify({ lights: [{ elevation: '-30' }] }) }))
+        .lights[0].elevation, -30);
+});
+
+test('parse: a colour that is not a string of #rrggbb is white', () => {
+    for (const color of [['#ff0000'], 0xff0000, null, true, { toString: () => '#ff0000' }, '#ff000', '#ff00000', 'ff0000', '#gg0000']) {
+        const rig = lighting.parse(element({ lights: JSON.stringify({
+            ambient: { color }, lights: [{ color }]
+        }) }));
+        assert.equal(rig.ambient.color, '#ffffff', `ambient ${JSON.stringify(color)}`);
+        assert.equal(rig.lights[0].color, '#ffffff', `light ${JSON.stringify(color)}`);
+    }
+});
+
+test('controller: a hemispheric light\'s ground colour is shown and changed like its colour', () => {
+    const lights = [
+        { id: 'hemispheric', kind: 'hemispheric', color: '#ffffff', groundColor: '#202020', strength: 0.7,
+            direction: { x: 0, y: 1, z: 0 } },
+        { id: 'key', kind: 'key', color: '#ffffff', strength: 1, direction: { x: 1, y: 2, z: -1 } }
+    ];
+    const viewer = fakeViewer({ controls: true, lights });
+    const shown = lightsOf(viewer);
+    assert.equal(shown[0].groundColor, '#202020');
+    assert.equal('groundColor' in shown[1], false, 'only where the light has one');
+
+    shown[0].groundColor = '#405060';
+    shown[1].groundColor = '#ff0000';
+    viewer.change({ mode: 'model', lights: shown });
+    assert.equal(viewer.set.length, 1, 'only the light that has a ground colour changes');
+    assert.equal(viewer.set[0].groundColor, '#405060');
+    assert.equal(viewer.placed.lights[1].groundColor, undefined);
+});
+
+test('controller: a change for a light it does not have is ignored', () => {
+    const viewer = fakeViewer({ controls: true, lights: PRESET });
+    assert.doesNotThrow(() => viewer.change({ mode: 'model', lights: [
+        { id: 'missing', strength: 2, azimuth: 10, elevation: 10 }
+    ] }));
+    assert.equal(viewer.set.length, 0);
+    assert.deepEqual(viewer.placed.lights.map((l) => l.strength), [0.6, 0.8333]);
+});
+
+test('controller: a light behind, turned a hair either way, is still shown at 180', () => {
+    for (const hair of [1e-9, -1e-9, 360]) {
+        const viewer = fakeViewer({ controls: true, lights: PRESET });
+        const shown = lightsOf(viewer);
+        shown[1].azimuth = 180;
+        shown[1].elevation = 20;
+        viewer.change({ mode: 'model', lights: shown });
+        viewer.camera = hair;
+        viewer.follow();
+        assert.deepEqual(viewer.turned(), [], `turned ${hair}`);
+        shown[1].azimuth = -180;
+        viewer.change({ mode: 'model', lights: shown });
+        viewer.camera = -hair;
+        viewer.follow();
+        assert.deepEqual(viewer.turned(), [], `turned ${-hair}, set at -180`);
+    }
+});
+
+test('environment: a light from the camera\'s side or from behind is brightest there', () => {
+    const brightestColumn = (azimuth) => {
+        const image = lighting.environment({ ambient: { color: '#000000', strength: 0 }, lights: [
+            { color: '#ffffff', strength: 1, azimuth, elevation: 0 }
+        ] }, { x: 0, z: 1 });
+        let brightest = 0;
+        for (let i = 1; i < image.width * image.height; i++) {
+            if (image.data[i * 3] > image.data[brightest * 3]) {
+                brightest = i;
+            }
+        }
+        return brightest % image.width;
+    };
+    // u runs round from -x through -z, +x and +z: +z (the camera's side) three quarters round
+    assert.ok(Math.abs(brightestColumn(0) - 192) <= 1, `from the camera: ${brightestColumn(0)}`);
+    assert.ok(Math.abs(brightestColumn(180) - 64) <= 1, `from behind: ${brightestColumn(180)}`);
+    assert.ok(Math.abs(brightestColumn(-90) - 0) <= 1 || brightestColumn(-90) >= 255, `from the left: ${brightestColumn(-90)}`);
+});
+
+test('rgbe: every pixel of every row is written', () => {
+    const image = { width: 2, height: 3, data: Float32Array.from(Array(18).fill(0.5)) };
+    const bytes = lighting.rgbe(image);
+    const header = '#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 3 +X 2\n';
+    const pixels = bytes.slice(header.length);
+    assert.equal(pixels.length, 24);
+    for (let i = 0; i < 6; i++) {
+        assert.deepEqual([...pixels.slice(i * 4, i * 4 + 4)], [128, 128, 128, 128], `pixel ${i}`);
+    }
+});
+
+test('model-viewer: its cache is found by the renderer\'s symbol, on the element or the class it comes from', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const placings = {
+        'among other symbols': (viewer) => {
+            const renderer = Object.getOwnPropertySymbols(viewer)[0];
+            const value = viewer[renderer];
+            delete viewer[renderer];
+            viewer[Symbol('scene')] = {};
+            viewer[renderer] = value;
+        },
+        'on its prototype': (viewer) => {
+            const renderer = Object.getOwnPropertySymbols(viewer)[0];
+            const value = viewer[renderer];
+            delete viewer[renderer];
+            Object.setPrototypeOf(viewer, { [renderer]: value });
+        }
+    };
+    for (const [name, place] of Object.entries(placings)) {
+        const { drag, show, load, frame, created } = modelViewerHarness({ theta: 0, phi: 75 }, false,
+            { cache: true, dataset: { lights: rigData([30, -5]) }, setUp: (scene, viewer) => place(viewer) });
+        load();
+        t.mock.timers.tick(250);
+        show();
+        drag(5);
+        frame();
+        assert.equal(created(), 2, `${name}: with its cache, repainted on the next frame, not after a pause`);
+    }
+});
