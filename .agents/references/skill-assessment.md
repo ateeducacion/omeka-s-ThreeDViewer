@@ -8,6 +8,33 @@ Those are unsuitable defaults for this repository. No official Omeka-maintained 
 collection was identified in this review. Use the [Omeka S developer documentation](https://omeka.org/s/docs/developer/)
 and the supported core version for API contracts; local skills describe this project's behavior.
 
+## Omeka S community skills
+
+Reviewed on 2026-12-10. Seven skills from
+[omeka-s-contrib/omeka-s-skills](https://github.com/omeka-s-contrib/omeka-s-skills) (tag
+`v0.1.1`, MIT) were installed with
+`gh skills install omeka-s-contrib/omeka-s-skills <skill> --dir .agents/skills`, so they keep GitHub
+provenance and the weekly updater can refresh them. Unlike the `szweibel` skill above, they
+forbid core patches, ask for `--dry-run` and confirmation before destructive commands, and keep
+credentials out of files. Each skill keeps its upstream `LICENSE.txt`.
+
+| Skill | Why it applies here |
+| --- | --- |
+| `omeka-s-module-development` | The repository is a module (`Module.php`, `config/module.ini`). |
+| `omeka-s-testing` | Stubbed PHPUnit tests under `test/Support`, `make test`, CI. |
+| `omeka-s-security` | Settings form, asset loading and escaped view output. |
+| `omeka-s-blueprints` | `blueprint.json` drives the Playground preview. |
+| `omeka-s-playground` | `.github/workflows/pr-playground-preview.yml`. |
+| `omeka-s-docker` | `docker-compose.yml` uses `erseco/alpine-omeka-s`. |
+| `omeka-s-router` | Orientation when a task spans module, Blueprint and compose files. |
+
+Not installed: `omeka-s-theme-development`, `omeka-s-rest-api`, `omeka-s-linked-data`,
+`omeka-s-cli` and `omeka-s-cli-extension`, because this module ships no theme, API client,
+vocabularies or CLI commands. Install them the same way if that changes.
+
+Project rules take precedence. In particular the upstream skills describe Omeka S 4.x on PHP 8.1+,
+while this module supports `^3.0.0 || ^4.0.0` and PHP `>=7.4`: keep that syntax floor.
+
 `github-actions-hardening` was installed with `gh skills` from `github/awesome-copilot`.
 It applies to the existing CI and the new skill updater. Keep the upstream copy unchanged;
 the repository's version-tag policy overrides its SHA-pinning recommendation.
