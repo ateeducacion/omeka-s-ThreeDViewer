@@ -5,11 +5,11 @@ license: MIT (complete terms in LICENSE.txt)
 metadata:
     author: omeka-s-contrib
     github-path: skills/omeka-s-testing
-    github-ref: refs/tags/v0.1.1
+    github-ref: refs/tags/v0.2.0
     github-repo: https://github.com/omeka-s-contrib/omeka-s-skills
     github-repo-id: "1491147774"
-    github-tree-sha: 7067f5f8e7542257c0433ebd279ab21103ee3d35
-    version: 0.1.1
+    github-tree-sha: 944e78b978eacd7c6b22f2145997edfd42cc21a9
+    version: 0.2.0
 name: omeka-s-testing
 ---
 # Omeka S testing
@@ -84,6 +84,10 @@ Use `shivammathur/setup-php` for PHP, `composer install --no-interaction --prefe
 ## 9. Verify
 
 State: commands run, PHP/PHPUnit versions, database used, pass/fail counts, and anything not run (for example browser tests) with the reason.
+
+## When the tests already exist
+
+To measure whether they really catch regressions (surviving mutants, weak or missing assertions), see the `omeka-s-mutation-testing` skill if it is installed: Infection for PHPUnit, StrykerJS for JavaScript. It starts from a passing suite and only changes tests.
 
 ## References
 

@@ -4,11 +4,11 @@ license: MIT (complete terms in LICENSE.txt)
 metadata:
     author: omeka-s-contrib
     github-path: skills/omeka-s-module-development
-    github-ref: refs/tags/v0.1.1
+    github-ref: refs/tags/v0.2.0
     github-repo: https://github.com/omeka-s-contrib/omeka-s-skills
     github-repo-id: "1491147774"
-    github-tree-sha: 6b5a6f8ecc076dce6c4cc188f708f332e754aa32
-    version: 0.1.1
+    github-tree-sha: 0ac968968aad8812148fe88cbf010b625cc07ccd
+    version: 0.2.0
 name: omeka-s-module-development
 ---
 # Omeka S module development

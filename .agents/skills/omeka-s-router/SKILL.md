@@ -4,11 +4,11 @@ license: MIT (complete terms in LICENSE.txt)
 metadata:
     author: omeka-s-contrib
     github-path: skills/omeka-s-router
-    github-ref: refs/tags/v0.1.1
+    github-ref: refs/tags/v0.2.0
     github-repo: https://github.com/omeka-s-contrib/omeka-s-skills
     github-repo-id: "1491147774"
-    github-tree-sha: ef8d36e6f64f443b6e8c876b289185c642e493a8
-    version: 0.1.1
+    github-tree-sha: 176ecf4e4fe75e262ab2ca6ff13673287f9df5e7
+    version: 0.2.0
 name: omeka-s-router
 ---
 # Omeka S router
@@ -67,6 +67,7 @@ If the target version cannot be found, say so and state the version you are assu
 | Create or change theme templates, assets, blocks | `omeka-s-theme-development` |
 | Call or script the REST API | `omeka-s-rest-api` |
 | Tests, fixtures, CI, browser checks | `omeka-s-testing` |
+| Measure how good existing tests are, find weak assertions (mutation testing, Infection, StrykerJS) | `omeka-s-mutation-testing` |
 | Auth, ACL, uploads, XSS/CSRF/SQLi review | `omeka-s-security` |
 | Install, update or administer an instance from the shell | `omeka-s-cli` |
 | Write or validate a Blueprint | `omeka-s-blueprints` |

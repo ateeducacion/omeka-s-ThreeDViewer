@@ -10,9 +10,9 @@ and the supported core version for API contracts; local skills describe this pro
 
 ## Omeka S community skills
 
-Reviewed on 2026-12-10. Seven skills from
+Reviewed on 2026-12-10. Eight skills from
 [omeka-s-contrib/omeka-s-skills](https://github.com/omeka-s-contrib/omeka-s-skills) (tag
-`v0.1.1`, MIT) were installed with
+`v0.2.0`, MIT) were installed with
 `gh skills install omeka-s-contrib/omeka-s-skills <skill> --dir .agents/skills`, so they keep GitHub
 provenance and the weekly updater can refresh them. Unlike the `szweibel` skill above, they
 forbid core patches, ask for `--dry-run` and confirmation before destructive commands, and keep
@@ -22,6 +22,7 @@ credentials out of files. Each skill keeps its upstream `LICENSE.txt`.
 | --- | --- |
 | `omeka-s-module-development` | The repository is a module (`Module.php`, `config/module.ini`). |
 | `omeka-s-testing` | Stubbed PHPUnit tests under `test/Support`, `make test`, CI. |
+| `omeka-s-mutation-testing` | Checks that PHPUnit and `.cjs` tests catch real faults. Infection is not a dev dependency and `config.platform.php` is 7.4, so adding it needs approval. |
 | `omeka-s-security` | Settings form, asset loading and escaped view output. |
 | `omeka-s-blueprints` | `blueprint.json` drives the Playground preview. |
 | `omeka-s-playground` | `.github/workflows/pr-playground-preview.yml`. |

@@ -4,11 +4,11 @@ license: MIT (complete terms in LICENSE.txt)
 metadata:
     author: omeka-s-contrib
     github-path: skills/omeka-s-security
-    github-ref: refs/tags/v0.1.1
+    github-ref: refs/tags/v0.2.0
     github-repo: https://github.com/omeka-s-contrib/omeka-s-skills
     github-repo-id: "1491147774"
-    github-tree-sha: b875737da0342eb7a0d2e7683f664d2ef92de7e0
-    version: 0.1.1
+    github-tree-sha: c729e82604dceae9f12b993a896c578a4c49e36c
+    version: 0.2.0
 name: omeka-s-security
 ---
 # Omeka S security
@@ -87,6 +87,10 @@ grep -rnE "<\?php echo \$[a-z]+;|<\?= \$[a-z]+ ?\?>" --include=*.phtml .   # une
 ```
 
 These are starting points for manual review, not proof of a flaw or its absence.
+
+## Proving the controls are tested
+
+Passing tests do not prove that authorization, validation or escaping is asserted. The `omeka-s-mutation-testing` skill (if installed) mutates ACL, permission, validation and output-handling code and shows which controls no test would notice breaking; it never changes production code.
 
 ## References
 
