@@ -136,22 +136,22 @@ function createViewer(loadingElement) {
         // Create mesh from geometry and material
         const mesh = new THREE.Mesh(geometry, material);
 
-        // Center the model
         geometry.computeBoundingBox();
         const boundingBox = geometry.boundingBox;
         const center = new THREE.Vector3();
         boundingBox.getCenter(center);
-        mesh.position.set(-center.x, -center.y, -center.z);
-        
+
         // Store original bounding box for later reference
         mesh.userData.originalBoundingBox = boundingBox.clone();
-      
-        // Adjust scale to fit view
+
+        // Scale to 50 units across, and centre: the position applies after the scale, so it moves
+        // the scaled centre to the origin
         const size = new THREE.Vector3();
         boundingBox.getSize(size);
-        const maxDim = Math.max(size.x, size.y, size.z);
-        const scale = 50 / maxDim;
+        const scale = 50 / Math.max(size.x, size.y, size.z);
         mesh.scale.set(scale, scale, scale);
+        mesh.position.copy(center).multiplyScalar(-scale);
+        const maxDim = 50;
 
         // Add the model to the scene
         scene.add(mesh);
@@ -353,8 +353,8 @@ function createViewer(loadingElement) {
       const size = new THREE.Vector3();
       boundingBox.getSize(size);
     
-      // Calculate appropriate camera distance based on model size and aspect ratio
-      const maxDim = Math.max(size.x, size.y, size.z);
+      // Calculate appropriate camera distance based on the size the model is shown at
+      const maxDim = Math.max(size.x, size.y, size.z) * model.scale.x;
       const fov = camera.fov * (Math.PI / 180);
       const aspectFactor = Math.min(1, camera.aspect);
     
