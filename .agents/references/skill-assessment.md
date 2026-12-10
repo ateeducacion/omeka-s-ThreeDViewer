@@ -33,8 +33,8 @@ Not installed: `omeka-s-theme-development`, `omeka-s-rest-api`, `omeka-s-linked-
 `omeka-s-cli` and `omeka-s-cli-extension`, because this module ships no theme, API client,
 vocabularies or CLI commands. Install them the same way if that changes.
 
-Project rules take precedence. In particular the upstream skills describe Omeka S 4.x on PHP 8.1+,
-while this module supports `^3.0.0 || ^4.0.0` and PHP `>=7.4`: keep that syntax floor.
+Project rules take precedence. The upstream skills describe Omeka S 4.x on PHP 8.1+; this module
+now targets Omeka S `^4.0.0` and PHP `^8.2` (8.2 is the source-compatibility floor).
 
 `github-actions-hardening` was installed with `gh skills` from `github/awesome-copilot`.
 It applies to the existing CI and the new skill updater. Keep the upstream copy unchanged;
