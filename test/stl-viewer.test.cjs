@@ -449,6 +449,35 @@ test('a model of another size is scaled to 50 units across its largest side', ()
     nearAll(meshOf(viewer, T).scale.toArray(), [5, 5, 5]);
 });
 
+// A small part placed away from the file's origin, as CAD exports in millimetres often are
+const OFF_ORIGIN = [[100, 0, 0], [110, 10, 10]];
+
+test('a model of another size, away from the origin, is shown centred on the origin', () => {
+    const { T, viewer, loading, geometry } = stlViewer();
+    loading.onLoad(geometry(...OFF_ORIGIN));
+
+    const mesh = meshOf(viewer, T);
+    nearAll(mesh.scale.toArray(), [5, 5, 5], 'scaled to 50 units');
+    mesh.updateMatrixWorld();
+    const shown = new T.Box3().setFromObject(mesh);
+    nearAll(shown.getCenter(new T.Vector3()).toArray(), [0, 0, 0], 'centred where the camera looks');
+    nearAll(shown.getSize(new T.Vector3()).toArray(), [50, 50, 50], 'the size it is shown at');
+});
+
+test('a model of another size is framed by the size it is shown at, loaded and resized', () => {
+    const small = stlViewer({ width: 800, height: 500 });
+    small.loading.onLoad(small.geometry(...OFF_ORIGIN));
+    const large = stlViewer({ width: 800, height: 500 });
+    large.loading.onLoad(large.geometry([0, 0, 0], [400, 100, 200]));
+
+    nearAll(small.viewer.camera.position.toArray(), [FRAMED_50, FRAMED_50, FRAMED_50], 'small, once loaded');
+    nearAll(large.viewer.camera.position.toArray(), [FRAMED_50, FRAMED_50, FRAMED_50], 'large, once loaded');
+
+    small.container.clientWidth = 250;
+    small.viewer.resize();
+    nearAll(small.viewer.camera.position.toArray(), [2 * FRAMED_50, 2 * FRAMED_50, 2 * FRAMED_50], 'resized');
+});
+
 test('a container taller than wide moves the camera back to keep the model in view', () => {
     const wide = stlViewer({ width: 800, height: 500 });
     wide.loading.onLoad(wide.geometry([0, 0, 0], [50, 50, 50]));
