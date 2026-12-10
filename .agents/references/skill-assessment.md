@@ -34,7 +34,7 @@ Not installed: `omeka-s-theme-development`, `omeka-s-rest-api`, `omeka-s-linked-
 vocabularies or CLI commands. Install them the same way if that changes.
 
 Project rules take precedence. The upstream skills describe Omeka S 4.x on PHP 8.1+; this module
-now targets Omeka S `^4.0.0` and PHP `^8.2` (8.2 is the source-compatibility floor).
+now targets Omeka S `^4.0.0` and PHP `^8.3` (8.3 is the source-compatibility floor).
 
 `github-actions-hardening` was installed with `gh skills` from `github/awesome-copilot`.
 It applies to the existing CI and the new skill updater. Keep the upstream copy unchanged;
