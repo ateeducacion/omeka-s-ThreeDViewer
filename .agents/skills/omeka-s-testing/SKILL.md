@@ -5,11 +5,11 @@ license: MIT (complete terms in LICENSE.txt)
 metadata:
     author: omeka-s-contrib
     github-path: skills/omeka-s-testing
-    github-ref: refs/tags/v0.2.0
+    github-ref: refs/tags/v0.2.1
     github-repo: https://github.com/omeka-s-contrib/omeka-s-skills
     github-repo-id: "1491147774"
-    github-tree-sha: 944e78b978eacd7c6b22f2145997edfd42cc21a9
-    version: 0.2.0
+    github-tree-sha: 8ae35d6f924a25e2895b9be4eab1507014e6e036
+    version: 0.2.1
 name: omeka-s-testing
 ---
 # Omeka S testing
