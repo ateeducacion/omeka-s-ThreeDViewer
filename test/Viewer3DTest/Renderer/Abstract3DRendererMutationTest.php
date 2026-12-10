@@ -142,12 +142,7 @@ class Abstract3DRendererMutationTest extends TestCase
             return $view->translate($message);
         };
 
-        // The info panel is left out: renderInfoPanel() writes its translations unescaped
-        $this->assertSame(
-            0,
-            $xpath->query('//b[not(ancestor::div[@class="model-info"])]')->length,
-            'No translation is read as markup'
-        );
+        $this->assertSame(0, $xpath->query('//b')->length, 'No translation is read as markup');
 
         $toggle = $this->one($xpath, '//button[@class="threedviewer-lighting-toggle"]');
         $this->assertSame($t('Lighting'), $toggle->getAttribute('aria-label'));

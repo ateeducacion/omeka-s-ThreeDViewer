@@ -349,8 +349,8 @@ abstract class Abstract3DRenderer implements RendererInterface
             }
         ');
 
-        $infoText = '<div class="model-info">' . $view->translate($title)
-                  . ' - ' . $view->translate('Use mouse to rotate, zoom and pan') . '</div>';
+        $infoText = '<div class="model-info">' . $view->escapeHtml($view->translate($title))
+                  . ' - ' . $view->escapeHtml($view->translate('Use mouse to rotate, zoom and pan')) . '</div>';
 
         if ($showGrid) {
             $infoText .= '<div class="grid-overlay"></div>';

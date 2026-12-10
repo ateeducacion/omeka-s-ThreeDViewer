@@ -34,8 +34,9 @@ class Viewer3DRenderer implements RendererInterface
             $thumbnailUrl = $view->assetUrl('thumbnails/default.png', 'Omeka');
             
             $html = '<div class="media-render file">';
-            $html .= '<a href="' . $fileUrl . '" title="' . htmlspecialchars($fileName) . '">';
-            $html .= '<img src="' . $thumbnailUrl . '" alt="">';
+            $html .= '<a href="' . $view->escapeHtmlAttr($fileUrl) . '" title="'
+                . $view->escapeHtmlAttr($fileName) . '">';
+            $html .= '<img src="' . $view->escapeHtmlAttr($thumbnailUrl) . '" alt="">';
             $html .= '</a></div>';
             
             return $html;
