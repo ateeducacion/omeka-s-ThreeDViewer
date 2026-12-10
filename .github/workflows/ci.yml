@@ -71,6 +71,12 @@ jobs:
       - name: Test settings form conditions
         run: node --test test/settings-form.test.cjs
 
+      - name: Test lighting controls
+        run: node --test test/lighting-controls.test.cjs
+
+      - name: Test viewer controls
+        run: node --test test/viewer-controls.test.cjs
+
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v7
         with:
