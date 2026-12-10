@@ -21,6 +21,10 @@ permissions:
 jobs:
   lint_and_test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ['8.3', '8.4', '8.5']
     permissions:
       contents: read
       id-token: write
@@ -33,8 +37,8 @@ jobs:
       - name: PHP setup
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
-          coverage: pcov
+          php-version: ${{ matrix.php-version }}
+          coverage: ${{ matrix.php-version == '8.3' && 'pcov' || 'none' }}
           extensions: mbstring, intl, curl, dom, json, pdo, mysql, xml, zip
           tools: composer
 
@@ -54,21 +58,31 @@ jobs:
         run: vendor/bin/phpcs . --standard=PSR2 --ignore=vendor/,assets/,node_modules/,tests/js/,tests/ --colors --extensions=php
 
       - name: Run unit tests with coverage
+        if: matrix.php-version == '8.3'
         run: make test-coverage
 
+      - name: Run unit tests
+        if: matrix.php-version != '8.3'
+        run: vendor/bin/phpunit -c test/phpunit.xml
+
       - name: Test Babylon camera inputs
+        if: matrix.php-version == '8.3'
         run: node --test test/babylon-camera-inputs.test.cjs
 
       - name: Test STL viewer container
+        if: matrix.php-version == '8.3'
         run: node --test test/stl-viewer.test.cjs
 
       - name: Test STL up axis
+        if: matrix.php-version == '8.3'
         run: node --test test/stl-up-axis.test.cjs
 
       - name: Test lighting rig
+        if: matrix.php-version == '8.3'
         run: node --test test/lighting-rig.test.cjs
 
       - name: Test settings form conditions
+        if: matrix.php-version == '8.3'
         run: node --test test/settings-form.test.cjs
 
       - name: Test lighting controls
@@ -78,6 +92,7 @@ jobs:
         run: node --test test/viewer-controls.test.cjs
 
       - name: Upload coverage to Codecov
+        if: matrix.php-version == '8.3'
         uses: codecov/codecov-action@v7
         with:
           use_oidc: true
