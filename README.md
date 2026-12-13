@@ -123,18 +123,17 @@ make up
 
 Then open [http://localhost:8080](http://localhost:8080).
 
-### Sample data import
+The stack uses the image `erseco/alpine-omeka-s:4.2` and stores the data in a SQLite file in the `omekas_data` volume, so there is no database service. SQLite support is experimental and for development only.
+`blueprint.json` is the same file as the Omeka S Playground: on the first start it installs Omeka S from its `install` block (title, locale, timezone, administrator), and on every start it applies the rest (users, this module, the demo site, sample items).
+To start again from scratch, run `make clean`.
 
-On first boot, the container automatically installs CSVImport and, if `data/sample_3d_data.csv` is present, imports it so you immediately have items to test the viewer. To trigger a manual import inside the container, run:
+### Sample data
 
-```
-make shell
-cd /var/www/html && OMEKA_CSV_IMPORT_FILE=/data/sample_3d_data.csv php import_cli.php "$OMEKA_CSV_IMPORT_FILE"
-```
+`blueprint.json` creates the sample items, in Docker and in the Playground alike: four remote 3D models (three GLB from the Khronos glTF samples and one STL) in the *ThreeDViewer Samples* item set, and three items with an image each. Existing items (matched by title) are not created again.
 
 ### Preconfigured users
 
-The environment automatically creates several users with different roles:
+The environment automatically creates several users with different roles (from `blueprint.json`; the administrator comes from `install.admin`):
 
 | Email                                                   | Role         | Password        |
 | ------------------------------------------------------- | ------------ | --------------- |
@@ -148,6 +147,7 @@ The **ThreeDViewer module** is automatically enabled, so you can start testing r
 * `make up` – Start Docker containers in interactive mode
 * `make upd` – Start in detached mode (background)
 * `make down` – Stop and remove containers
+* `make clean` – Stop containers and remove volumes (start from scratch)
 * `make shell` – Open a shell inside the Omeka S container
 * `make lint` – Run PHP_CodeSniffer
 * `make fix` – Auto-fix coding style issues
